@@ -279,6 +279,16 @@ try {
     assert.match(dark.page, /invert/);
     if (dark.photo !== null) assert.match(dark.photo, /invert\(1\)/, "a photo is turned back");
     assert.equal(dark.logo, "none", "a logo is left inverted with the page");
+    // The theme attribute sits on <html>; the click catcher must not mistake that for one of its own buttons.
+    const probe = await page.evaluate(() => {
+      let seen = null;
+      const onClick = (e) => { seen = { reached: true, defaultPrevented: e.defaultPrevented }; e.stopPropagation(); };
+      document.body.addEventListener("click", onClick);
+      document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      document.body.removeEventListener("click", onClick);
+      return seen;
+    });
+    assert.deepEqual(probe, { reached: true, defaultPrevented: false }, "a page click is still delivered and not cancelled in dark mode");
     await shot("dark");
     await page.goto("https://artificialanalysis.ai/", { waitUntil: "commit", timeout: 60000 });
     assert.equal(await page.evaluate(() => document.documentElement.getAttribute("data-aaplus-theme")), "dark", "set as soon as the next page starts");
